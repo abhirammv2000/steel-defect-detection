@@ -1,0 +1,76 @@
+{
+  "backend": "onnx",
+  "model": "unet_int8.onnx",
+  "perturb": "blur",
+  "model_bytes": 14502854,
+  "threshold": 0.5,
+  "min_area": [
+    0,
+    0,
+    2000,
+    2000
+  ],
+  "val": {
+    "images": 1257,
+    "kaggle_dice": 0.9260079331013348,
+    "defect_dice": 0.5072422352761737,
+    "kaggle_dice_per_class": [
+      0.9196499602227526,
+      0.9809069212410502,
+      0.8272843130804926,
+      0.9761905378610437
+    ],
+    "defect_present": {
+      "precision": 0.9774011299435028,
+      "recall": 0.7781109445277361,
+      "accuracy": 0.8727128082736675,
+      "tp": 519,
+      "fp": 12,
+      "fn": 148,
+      "tn": 578
+    }
+  },
+  "val_reused_from": "models/eval_int8.json",
+  "test": {
+    "images": 1257,
+    "kaggle_dice": 0.8592219673146525,
+    "defect_dice": 0.005854005137742291,
+    "kaggle_dice_per_class": [
+      0.933969769291965,
+      0.9832935560859188,
+      0.5769037801575756,
+      0.9427207637231504
+    ],
+    "defect_present": {
+      "precision": 1.0,
+      "recall": 0.01649175412293853,
+      "accuracy": 0.4781225139220366,
+      "tp": 11,
+      "fp": 0,
+      "fn": 656,
+      "tn": 590
+    }
+  },
+  "test_without_min_area": {
+    "images": 1257,
+    "kaggle_dice": 0.8596472575183411,
+    "defect_dice": 0.008857318542441777,
+    "kaggle_dice_per_class": [
+      0.933969769291965,
+      0.9832935560859188,
+      0.5786049409723298,
+      0.9427207637231504
+    ],
+    "defect_present": {
+      "precision": 1.0,
+      "recall": 0.06446776611694154,
+      "accuracy": 0.5035799522673031,
+      "tp": 43,
+      "fp": 0,
+      "fn": 624,
+      "tn": 590
+    }
+  },
+  "test_seconds": 727.0053362846375,
+  "test_images_per_second": 1.7290106925815725
+}

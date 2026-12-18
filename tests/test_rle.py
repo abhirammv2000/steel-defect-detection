@@ -4,11 +4,13 @@ would silently corrupt every mask without crashing anything, so it's tested
 against a real row from the actual competition data, not just synthetic
 examples, since that's the only way to catch a convention mismatch.
 """
-import numpy as np
-import pandas as pd
 import os
 
-from app.rle import rle_decode, rle_encode, IMG_HEIGHT, IMG_WIDTH
+import numpy as np
+import pandas as pd
+import pytest
+
+from app.rle import IMG_HEIGHT, IMG_WIDTH, rle_decode, rle_encode
 
 
 def test_decode_of_empty_string_is_an_all_zero_mask():
@@ -45,6 +47,9 @@ def test_encode_decode_round_trip_on_a_synthetic_mask():
 
 def test_encode_decode_round_trip_on_a_real_competition_row():
     csv_path=os.path.join(os.path.dirname(__file__), "..", "severstal-steel-defect-detection", "train.csv")
+    if not os.path.exists(csv_path):
+        # the Kaggle data is not redistributed, so CI has no copy; the known-encoding test above still pins the convention
+        pytest.skip("Kaggle train.csv not present")
     df=pd.read_csv(csv_path, nrows=50)
     row=df.iloc[0]
 

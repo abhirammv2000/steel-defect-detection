@@ -1,0 +1,22 @@
+{
+  "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+  "cores": 22,
+  "results": [
+    {
+      "model": "unet_fp32.onnx",
+      "mb": 57.3,
+      "threads": 4,
+      "runs": 50,
+      "p50_ms": 828.6,
+      "p95_ms": 865.9
+    },
+    {
+      "model": "unet_int8.onnx",
+      "mb": 14.5,
+      "threads": 4,
+      "runs": 50,
+      "p50_ms": 424.0,
+      "p95_ms": 462.1
+    }
+  ]
+}

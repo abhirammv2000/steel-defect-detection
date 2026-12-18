@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (CPU PyTorch, then the rest)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Tests (random-weight ONNX models, no dataset needed)
+        run: python -m pytest -q
+      - name: Registry with one random-weight model, for the image test
+        run: |
+          mkdir -p /tmp/ci
+          python -m scripts.ci_registry /tmp/ci | tee /tmp/ci/version
+      - name: Build the inference image
+        run: docker build -t steel-defect-api .
+      - name: The image starts read-only as non-root, serves the registered version, and exposes metrics
+        run: |
+          docker run -d --name api -p 8020:8020 --read-only --tmpfs /tmp \
+            -v /tmp/ci/registry:/srv/registry:ro steel-defect-api
+          for i in $(seq 1 30); do curl -sf localhost:8020/health && break; sleep 1; done
+          test "$(docker exec api id -u)" = "10001"
+          curl -sf localhost:8020/health | grep -q "$(cat /tmp/ci/version)"
+          python -c "import cv2, numpy as np; cv2.imwrite('/tmp/ci/x.jpg', np.full((256, 1600, 3), 120, np.uint8))"
+          curl -sf -F file=@/tmp/ci/x.jpg localhost:8020/predict | grep -q model_version
+          curl -sf localhost:8020/metrics | grep -q steel_predictions_total
+      - name: A damaged model stops the service from starting
+        run: |
+          docker rm -f api
+          printf 'x' >> /tmp/ci/registry/$(cat /tmp/ci/version)/model.onnx
+          docker run -d --name api2 --read-only --tmpfs /tmp -v /tmp/ci/registry:/srv/registry:ro steel-defect-api
+          sleep 10
+          docker logs api2 2>&1 | grep -q "does not match its manifest sha256"
+
+  alerts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prometheus config and alert rule tests
+        run: |
+          docker run --rm -v "$PWD/deploy/prometheus:/etc/prometheus" --entrypoint promtool \
+            prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/deploy/prometheus:/r" -w /r --entrypoint promtool \
+            prom/prometheus:v3.5.0 test rules alerts_test.yml

@@ -1,136 +1,313 @@
 # Steel Defect Detection
 
-A trained, served segmentation model for the [Severstal Steel Defect
-Detection](https://www.kaggle.com/competitions/severstal-steel-defect-detection)
-dataset. The task is pixel-level segmentation across 4 defect classes with
-RLE-encoded masks, served with three separate outputs: segmentation, anomaly
-detection, and an objective grading score.
+A U-Net that finds and outlines four kinds of surface defect on steel sheet
+images ([Severstal](https://www.kaggle.com/competitions/severstal-steel-defect-detection),
+12,568 images at 256x1600), plus the model lifecycle around it: data
+checks, tracked training on a cloud GPU, int8 export for CPU and edge
+devices, a model registry with a promotion gate and rollback, a served API
+with drift monitoring and alerts, and an agent that updates edge devices
+without ever leaving them without a working model.
 
-## What's real here, and what isn't
+Every number below was measured in this repo. The commands that produce
+them are in [Reproducing](#reproducing).
 
-This is scoped honestly. It is not a full reproduction of a Kaggle
-leaderboard result.
+## Results
 
-- No GPU on this machine (checked with `nvidia-smi` before deciding scope).
-- Training ran on 300 of the 6,666 annotated images (a random subset), at
-  half native resolution (128x800, down from 256x1600), for 5 epochs, on
-  CPU. The run is recorded in `models/training_run.json`: final validation
-  Dice was 0.235, peak 0.301 at epoch 3 (see the note below about the
-  recorded training time).
-- The model is genuinely trained and working, with modest accuracy. That's
-  the expected result of a small, fast, CPU-only run. A full run (all
-  ~12.5k images, full resolution, more epochs) would need real GPU compute,
-  which this environment doesn't have. Scaling up is a config change
-  (`--subset-size`, `--epochs` in `training/train.py`), not a rewrite.
-- All three capabilities are real and independently testable:
-  - Segmentation: `POST /predict` returns a per-class predicted mask, as
-    area coverage and confidence rather than the full-resolution mask, to
-    keep responses small.
-  - Anomaly detection: `defect_present`, derived from whether any class's
-    predicted mask is non-empty.
-  - Objective grading: a deterministic severity score (`app/grading.py`).
-    The formula and three worked examples are in that file's docstring and
-    locked down by `tests/test_grading.py`.
+Scored once on a held-out test set of 1,257 images (667 with defects, 590
+clean). Post-processing (the smallest mask area kept per class) was tuned
+on a separate validation set of 1,257 images. Both sets are held out from
+Kaggle's labelled training images, so these are not leaderboard numbers.
 
-### A bug caught while writing this up
+| Model | Size | Kaggle Dice | Defect Dice | Defect present: precision | recall | CPU p50 / p95 |
+|---|---|---|---|---|---|---|
+| PyTorch (trained, bf16 on GPU) | 57.4 MB | 0.9283 | 0.522 | 0.958 | 0.789 | |
+| ONNX fp32 | 57.3 MB | 0.9284 | 0.524 | 0.957 | 0.792 | 829 / 866 ms |
+| **ONNX int8 (served)** | **14.5 MB** | **0.9280** | **0.522** | **0.956** | **0.789** | **424 / 462 ms** |
 
-`models/training_run.json`'s epoch 5 shows `epoch_seconds: 42023.8` (about
-11.7 hours), against 206-334 seconds for epochs 1-4. That's not real
-training time. It's `time.time()` capturing a real wall-clock gap in the
-session this ran in (the process kept running, but there was a long pause
-between epoch 4 finishing and epoch 5's result being read back). The actual
-compute for epoch 5 matched epochs 3-4. Real total training time: about
-1,022s for epochs 1-4 plus roughly 200s for epoch 5, so 20-21 minutes total,
-not the `total_training_seconds` figure the JSON literally contains. That
-figure is left uncorrected in the file (it's real output from the run) with
-this explanation instead.
+- **Kaggle Dice is generous.** It averages over every (image, class) pair
+  and scores an empty prediction on an empty pair as 1. Predicting no
+  defects at all scores **0.858** on this test set. Defect Dice averages
+  only the pairs that have a defect, and is the harder number.
+- **int8 costs almost nothing.** Static int8 quantisation (calibrated on
+  64 training images) is 4x smaller and twice as fast on CPU, for -0.0004
+  Kaggle Dice.
+- **Post-processing helps.** Without the tuned minimum areas, the
+  PyTorch model's test Kaggle Dice is 0.919 and precision 0.902 (recall
+  0.868). Dropping small masks
+  trades some recall for far fewer false alarms on clean sheets.
+- **Latency.** CPU numbers are single images on an Intel Core Ultra 7
+  155H laptop, 4 ONNX Runtime threads, on battery power. With all threads,
+  the edge agent measured int8 p95 at 178 ms on the same machine.
+- **Training.** 20 epochs on one NVIDIA L4 took 97 minutes. The best
+  validation score came at the last epoch. The GPU VM cost about $1.80 in
+  total, including setup and a first run that was stopped (see Bugs
+  below).
 
-## Architecture
+## What happens when the camera degrades
+
+Labels arrive late or never in production, so the useful question is
+whether the system notices a problem from the images alone. I simulated
+two camera faults on the test images: a darker image (pixels x0.6) and an
+out-of-focus image (Gaussian blur, sigma 3). Post-processing stayed as
+tuned on clean validation images.
+
+| Test images | Kaggle Dice | Defect Dice | Recall | Defect images missed |
+|---|---|---|---|---|
+| Clean | 0.928 | 0.522 | 0.789 | 141 of 667 |
+| Darker | 0.924 | 0.486 | 0.742 | 172 of 667 |
+| Blurred | 0.859 | 0.006 | 0.016 | 656 of 667 |
+
+Blur is the dangerous case. The model does not crash or return garbage. It
+quietly reports "no defect" on almost every sheet, and its Kaggle Dice
+(0.859) matches predicting nothing (0.858). A dashboard showing only that
+score would look fine.
+
+The drift check ([ops/drift.py](ops/drift.py)) compares each image's
+brightness, contrast and sharpness with the training images, using the
+population stability index (PSI) over ten bins. Above 0.25 is an alert.
+
+| Test images (all 1,257) | Brightness PSI | Contrast PSI | Sharpness PSI | Alert |
+|---|---|---|---|---|
+| Clean | 0.009 | 0.005 | 0.013 | no |
+| Darker | 3.15 | 1.78 | 1.85 | yes |
+| Blurred | 0.009 | 0.054 | 8.28 | yes |
+
+The statistic that moved also says what broke: blur leaves brightness alone
+and moves sharpness.
+
+In the service, the check runs over the last 200 images. In a 200-image
+window, the alert fired once about 40 images were blurred, and somewhere
+between 60 and 100 when darkened. The service also tracks the share of
+sheets called defective. That dropped to 1% under blur, and has its own
+alert.
+
+**Run end to end.** I sent 200 clean test images through the running
+stack, then 200 blurred ones. Clean traffic raised no alert. Blurred
+traffic sent both InputDrift and DefectRateShift to pending in Prometheus
+within one scrape, and InputDrift fired after its 10 minute hold.
+
+## Serving
+
+[app/main.py](app/main.py) is a FastAPI service running the int8 model on
+ONNX Runtime. The Docker image is 448 MB because it has no PyTorch. It
+runs read-only as a non-root user, and the model registry is mounted, so
+promoting a model never needs a new image.
 
 ```
-severstal-steel-defect-detection/train.csv, train_images/  (real Kaggle data)
-            |
-            v
-   app/rle.py            RLE encode/decode (Severstal's column-major format)
-            |
-            v
-   app/dataset.py         PyTorch Dataset, builds a (4, H, W) multi-class
-                          mask per image, resized for CPU training time
-            |
-            v
-   training/train.py      U-Net (ResNet18 encoder, ImageNet-pretrained) +
-                          Dice+BCE loss, Dice tracked per epoch
-            |
-            v
-   models/steel_defect_unet.pt   trained weights (gitignored, see below)
-            |
-            v
-   app/main.py + app/grading.py    FastAPI service: POST /predict returns
-                          segmentation + anomaly detection + objective grading
+POST /predict        per-class masks summarised as area and confidence, defect_present, a grade, model_version
+GET  /health         status and the version being served
+GET  /drift          PSI per statistic over the last 200 images, and the recent defect rate
+GET  /metrics        Prometheus
+POST /admin/reload   load the registry's CURRENT version again; needs ADMIN_TOKEN, off when unset
 ```
 
-The model weights (`models/steel_defect_unet.pt`, ~57MB) are gitignored. A
-trained binary doesn't belong in git history, and `training/train.py`
-reproduces it deterministically (`--seed`) from the same data.
+At startup the service checks the model file's sha256 against its
+manifest, and exits if they differ. CI checks that a damaged model stops
+the container. Uploads over 5 MB get a 413, and files that are not images
+get a 400.
 
-## Running it
-
-```bash
-python -m venv venv
-venv\Scripts\pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-venv\Scripts\pip install -r requirements.txt
-
-# train (real data must already be under severstal-steel-defect-detection/)
-venv\Scripts\python -m training.train --subset-size 300 --epochs 5
-
-# serve
-venv\Scripts\uvicorn app.main:app --port 8020
-curl -X POST http://127.0.0.1:8020/predict -F "file=@severstal-steel-defect-detection/test_images/0000f269f.jpg"
-```
-
-Real output from that exact command against that exact image:
+A real response from the served model:
 
 ```json
 {
+  "model_version": "91d63e3cda96",
   "defect_present": true,
   "classes": [
-    {"class_id": 1, "defect_present": false, "area_fraction": 0.0, "max_confidence": 0.4027},
-    {"class_id": 2, "defect_present": false, "area_fraction": 0.0, "max_confidence": 0.2456},
-    {"class_id": 3, "defect_present": true, "area_fraction": 0.14527, "max_confidence": 0.9985},
-    {"class_id": 4, "defect_present": false, "area_fraction": 0.0, "max_confidence": 0.3888}
+    {"class_id": 1, "defect_present": false, "area_fraction": 0.0,     "max_confidence": 0.0},
+    {"class_id": 2, "defect_present": false, "area_fraction": 0.0,     "max_confidence": 0.0},
+    {"class_id": 3, "defect_present": true,  "area_fraction": 0.16012, "max_confidence": 0.9989},
+    {"class_id": 4, "defect_present": true,  "area_fraction": 0.00942, "max_confidence": 0.9997}
   ],
-  "grade": {"score": 100.0, "letter": "D", "total_area_fraction": 0.14527, "num_defect_classes_present": 1}
+  "grade": {"score": 100.0, "letter": "D", "total_area_fraction": 0.16954, "num_defect_classes_present": 2}
 }
 ```
 
-## Tests
+That image (test image `002af848d.jpg`) is labelled with class 4 only. The
+model found the class 4 defect, and it also marked 16% of the sheet as
+class 3, which is a false positive.
 
-```bash
-venv\Scripts\python -m pytest tests/ -v
+**Load test.** [ops/loadtest.py](ops/loadtest.py) sent 200 requests of
+real test images, 4 at a time, to the container in Docker Desktop with 2
+CPUs. It handled **6.5 requests a second** with p50 604 ms and p95 724 ms,
+and no errors.
+
+## Model registry and rollout
+
+[ops/registry.py](ops/registry.py) is a folder of versions, so it can live
+on a file share or in a bucket. A version's name is the first 12
+characters of the model file's sha256. Each version has a manifest with
+its test scores, its tuned threshold and minimum areas, and the data
+fingerprint. `CURRENT` and `HISTORY` are written atomically.
+
+- **Gate.** `promote` refuses a model whose test Kaggle Dice or recall
+  falls more than 0.005 below the current model's. `--force` skips the
+  score check but never the checksum.
+- **Rollback.** `rollback` points `CURRENT` back at the previous version.
+- **Live swap.** I promoted the fp32 model, reloaded the running service
+  and rolled back, all without restarting it. Each step was confirmed in
+  `/health` ([models/logs/registry_swap.log](models/logs/registry_swap.log)).
+
+### Edge devices
+
+[ops/edge_agent.py](ops/edge_agent.py) runs on the device from cron or a
+systemd timer. Each pass:
+
+1. Reads `CURRENT` from the registry, over HTTP or from a folder.
+2. Downloads into staging and checks the sha256.
+3. Smoke-tests the model on sample images kept on the device. It must
+   load, return finite values of the right shape, and stay under this
+   device's latency budget.
+4. Swaps the active pointer atomically, keeping the previous version on
+   disk.
+5. Reloads the local service and confirms the version. If that fails, it
+   switches back.
+
+Every pass is logged to `events.jsonl` on the device.
+
+Run against the real registry served over HTTP
+([models/logs/edge_agent.log](models/logs/edge_agent.log)):
+
+| Pass | Result |
+|---|---|
+| 100 ms latency budget | rejected: "p95 187 ms over the 100 ms budget on this device", nothing installed |
+| 1,500 ms budget | installed, p95 178 ms |
+| Same again | nothing to do |
+| Registry server stopped | kept serving the installed model, logged `registry_unreachable`, exit 1 |
+
+## Monitoring
+
+`docker compose up` starts the API, Prometheus and Grafana. The Grafana
+dashboard is provisioned from
+[deploy/grafana/dashboards/steel.json](deploy/grafana/dashboards/steel.json):
+version serving, drift alert, PSI per statistic, defect rate, request rate
+and latency, and defect rate per model version.
+
+The alert rules in
+[deploy/prometheus/alerts.yml](deploy/prometheus/alerts.yml) are tested in
+CI with `promtool test rules`.
+
+| Alert | Fires when |
+|---|---|
+| InputDrift | any PSI above 0.25 for 10 minutes |
+| DefectRateShift | share of sheets called defective outside 20% to 80% for 30 minutes (clean test images: 44%) |
+| SlowPredictions | p95 latency above 1 s for 10 minutes |
+| ModelNotServing | no version reported, or the API is down, for 2 minutes |
+
+## Training pipeline
+
+```
+validate -> split -> train -> evaluate -> export (fp32, int8) -> evaluate fp32 / int8
+         -> bench -> drift reference -> register (gated) -> track in MLflow
 ```
 
-12 tests: RLE encode/decode checked against both synthetic cases and a real
-round trip against an actual competition CSV row (this is the only way to
-catch a wrong convention assumption, like row-major vs. the real
-column-major format); the grading formula's three worked examples, checked
-by direct computation (an earlier draft of the threshold logic had a real
-off-by-one at the grade boundaries, caught this way before it shipped); and
-an inference smoke test against a real held-out test image using the actual
-trained model (skipped if the model artifact isn't present, for example on
-a fresh clone before training has run).
+`python -m ops.pipeline` runs every stage as its own process and stops at
+the first failure. `--skip train evaluate` runs the rest on a CPU machine
+once the weights come back from a GPU box. Each run is logged to MLflow:
+parameters, per-epoch curves, all evaluations, the data fingerprint and
+the int8 model.
 
-## Known limitations
+- **Data validation** ([ops/validate_data.py](ops/validate_data.py))
+  checks the CSV columns, class ids, duplicate rows, that every mask
+  decodes inside the image, and that every image opens at 256x1600. It
+  found 0 problems, and records a sha256 fingerprint of the labels and
+  image list.
+- **Split** ([training/split.py](training/split.py)) is stratified on
+  whether an image has a defect, seed 42: 10,054 / 1,257 / 1,257.
+- **Training** ([training/train.py](training/train.py)) uses a ResNet18
+  U-Net at full 256x1600 with BCE plus Dice loss, AdamW with a cosine
+  schedule, flips, and bf16 on the GPU. It keeps the epoch with the best
+  validation score after post-processing is tuned.
 
-- Trained only on images that have at least one labeled defect (6,666 of
-  the dataset's 12,568 train images). The model has never seen a fully
-  defect-free sheet at the whole-image level, only defect-free background
-  pixels within positive images. False-positive rate on genuinely clean
-  sheets is untested.
-- The grading formula weights all four defect classes equally per unit
-  area. A real manufacturing deployment would likely weight by
-  cost-to-repair or safety impact, which needs domain expertise this
-  project doesn't have. That's stated plainly in `app/grading.py`'s
-  docstring.
-- The modest Dice score (0.235-0.30) is the expected result of a small
-  CPU-scoped training run, not a ceiling on what this approach could do
-  with real GPU compute and the full dataset.
+## Bugs found along the way
+
+- **The first GPU run was going nowhere.** Its validation Kaggle Dice
+  fell every epoch (0.806, 0.768, 0.744) and the loss stalled near 0.94
+  ([models/logs/train_run1.log](models/logs/train_run1.log)). The soft
+  Dice term was computed per image and class with an epsilon of 1e-7, so
+  on every pair with no defect (86% of them) it sat near 1 whatever the
+  model predicted. The run also chose the best epoch by Dice before
+  post-processing, which is not what gets served. I stopped it after 3
+  epochs. Now Dice is computed per class over the whole batch, and the
+  epoch is chosen after tuning post-processing on validation. Validation
+  then rose steadily to 0.927.
+- **Inference blocked the event loop.** Under load, `/health` took 1.1 to
+  2.8 s, enough to fail health checks and Prometheus scrapes. Running
+  inference in a worker thread brought it to 12 ms median. Throughput
+  also went from 3.05 to 6.49 requests a second, because image decoding
+  now overlaps with inference.
+- **The drift check raised false alarms.** The service first reported
+  drift after 50 images. On clean test images, 68% of random 50-image
+  windows crossed 0.25, against 4% at 100 images and 0 of 300 at 200. It
+  now waits for a full 200-image window.
+- **The edge agent crashed on a network error.** An unreachable registry
+  raised a traceback, with no event logged. It now logs the failure,
+  keeps the current model and exits non-zero. A version with a missing
+  file is rejected like a bad checksum.
+
+## Reproducing
+
+```bash
+python -m venv venv
+venv/Scripts/pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cpu
+venv/Scripts/pip install -r requirements.txt   # plus mlflow, for the tracking stage
+# the Kaggle data goes under severstal-steel-defect-detection/
+
+python -m ops.pipeline                          # everything (train on a GPU)
+python -m ops.pipeline --skip train evaluate    # after copying models/steel_defect_unet.pt from the GPU box
+
+# camera faults and drift
+python -m training.evaluate --backend onnx --model models/export/unet_int8.onnx --perturb blur \
+    --reuse-val models/eval_int8.json --out models/eval_int8_blur.json
+python -m ops.drift check --split-part test --perturb blur
+
+# serve and monitor
+ADMIN_TOKEN=... docker compose up -d --build    # API :8020, Prometheus :9090, Grafana :3000
+python -m ops.loadtest --concurrency 4 --requests 200
+python -m ops.registry status | promote <version> | rollback
+```
+
+The weights, ONNX files and registry are not committed; the pipeline
+rebuilds them. Results, logs and the split are in [models/](models/).
+
+## Tests and CI
+
+`python -m pytest`: 45 tests, using small random-weight ONNX models, so
+no GPU is needed. 44 of them also need no dataset. The remaining one
+checks RLE against a real Kaggle label row, and skips when the data is
+not present, as in CI. The tests cover:
+
+- RLE and the grading formula,
+- metrics and post-processing,
+- the registry gate and rollback,
+- drift,
+- the API, including oversize uploads, admin auth, and a reload that
+  keeps the old model when the new one is damaged,
+- the edge agent's failure paths.
+
+CI also builds the Docker image and checks that:
+
+- it starts read-only as uid 10001,
+- it serves the registered version,
+- `/predict` and `/metrics` respond,
+- a damaged model stops it starting.
+
+A second job validates the Prometheus config and runs the alert rule tests.
+
+## Limits
+
+- **Data.** One dataset from one steel plant, with one held-out split.
+  The camera faults are simulated, not recorded.
+- **Defect Dice.** 0.52 means the masks overlap the labelled regions only
+  moderately. Class 3 dominates the data (5,150 of 7,095 labels).
+  Per-class Kaggle Dice is in
+  [models/eval_int8.json](models/eval_int8.json).
+- **Grading.** The grade weights all classes equally
+  ([app/grading.py](app/grading.py)). A plant would weight them by repair
+  cost.
+- **Edge.** The edge agent was run on this laptop against a local HTTP
+  registry, not on real edge hardware.
+- **Scale.** The service is one process. Throughput above was measured
+  with 2 CPUs.
+
+See [docs/MODEL_CARD.md](docs/MODEL_CARD.md) for intended use and known
+failure modes.

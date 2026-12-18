@@ -1,0 +1,10 @@
+add: 2c341644c887
+CURRENT is now 2c341644c887
+reload without token: 403
+reload: {"model_version":"2c341644c887","previous":"91d63e3cda96"}
+health: {"status":"healthy","model_version":"2c341644c887"}
+rolled back, CURRENT is now 91d63e3cda96
+reload: {"model_version":"91d63e3cda96","previous":"2c341644c887"}
+health: {"status":"healthy","model_version":"91d63e3cda96"}
+  2c341644c887  unet_fp32.onnx     test Kaggle Dice 0.9284  recall 0.792  2026-12-18T00:55:20Z
+* 91d63e3cda96  unet_int8.onnx     test Kaggle Dice 0.9280  recall 0.789  2026-12-18T00:13:35Z

@@ -1,0 +1,5 @@
+device=cuda train=10054 val=1257 resize=(256, 1600)
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+epoch 1/20 loss=1.0274 val_kaggle_dice=0.8057 val_defect_dice=0.2603 (291s)
+epoch 2/20 loss=0.9490 val_kaggle_dice=0.7683 val_defect_dice=0.2430 (289s)
+epoch 3/20 loss=0.9383 val_kaggle_dice=0.7436 val_defect_dice=0.2581 (289s)

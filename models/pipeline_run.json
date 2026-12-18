@@ -1,0 +1,46 @@
+{
+  "started": "2026-12-17T23:26:39Z",
+  "stages": [
+    {
+      "stage": "validate",
+      "exit": 0,
+      "seconds": 13.7
+    },
+    {
+      "stage": "split",
+      "exit": 0,
+      "seconds": 3.4
+    },
+    {
+      "stage": "export",
+      "exit": 0,
+      "seconds": 52.9
+    },
+    {
+      "stage": "evaluate_fp32",
+      "exit": 0,
+      "seconds": 1520.4
+    },
+    {
+      "stage": "evaluate_int8",
+      "exit": 0,
+      "seconds": 1114.8
+    },
+    {
+      "stage": "bench",
+      "exit": 0,
+      "seconds": 66.5
+    },
+    {
+      "stage": "drift_reference",
+      "exit": 0,
+      "seconds": 43.6
+    }
+  ],
+  "register": {
+    "version": "91d63e3cda96",
+    "promoted": true,
+    "previous": null
+  },
+  "mlflow_run_id": "6fcada742b524b44bd7afc7c648a70b6"
+}

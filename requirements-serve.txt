@@ -1,0 +1,8 @@
+# The inference image only: ONNX Runtime on CPU, no PyTorch.
+fastapi==0.141.1
+numpy==2.5.2
+onnxruntime==1.32.0
+opencv-python-headless==5.0.0.93
+prometheus_client==0.27.0
+python-multipart==0.0.32
+uvicorn==0.53.0

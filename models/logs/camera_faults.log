@@ -1,0 +1,3 @@
+onnx: test Kaggle Dice 0.9235, defect Dice 0.4859, defect_present precision 0.965 recall 0.742, min_area [0, 0, 2000, 2000], 1.7 img/s
+onnx: test Kaggle Dice 0.8592, defect Dice 0.0059, defect_present precision 1.000 recall 0.016, min_area [0, 0, 2000, 2000], 1.7 img/s
+exit 0

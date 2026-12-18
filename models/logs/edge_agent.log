@@ -1,0 +1,17 @@
+--- registry up, latency budget 100 ms
+{"action": "rejected", "version": "91d63e3cda96", "active": null, "reason": "p95 187 ms over the 100 ms budget on this device"}
+exit 1
+--- registry up, latency budget 1500 ms
+{"action": "updated", "version": "91d63e3cda96", "previous": null, "p95_ms": 178.3}
+exit 0
+--- registry up, latency budget 1500 ms
+{"action": "none", "version": "91d63e3cda96"}
+exit 0
+--- registry down
+{"action": "registry_unreachable", "active": "91d63e3cda96", "reason": "<urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>"}
+exit 1
+--- device ACTIVE: 91d63e3cda96  versions: 91d63e3cda96/
+--- events.jsonl
+{"time": "2026-12-18T00:57:20Z", "action": "rejected", "version": "91d63e3cda96", "active": null, "reason": "p95 187 ms over the 100 ms budget on this device"}
+{"time": "2026-12-18T00:57:22Z", "action": "updated", "version": "91d63e3cda96", "previous": null, "p95_ms": 178.3}
+{"time": "2026-12-18T00:57:38Z", "action": "registry_unreachable", "active": "91d63e3cda96", "reason": "<urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>"}

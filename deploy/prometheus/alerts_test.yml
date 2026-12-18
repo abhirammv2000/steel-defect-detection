@@ -1,0 +1,47 @@
+rule_files:
+  - alerts.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: steel_input_drift_alert
+        values: "0 0 1x30"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: InputDrift
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: InputDrift
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Input drift: brightness, contrast or sharpness PSI above 0.25"
+              runbook: "GET /drift for which statistic moved. Check the camera and lighting first; retrain only if the new conditions are the new normal."
+  - interval: 1m
+    input_series:
+      - series: steel_recent_defect_rate
+        values: "0.5x10 0.95x40"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DefectRateShift
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: DefectRateShift
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Share of images called defective is 95%, outside 20% to 80%"
+              runbook: "Compare with the model_version that started serving at the same time; roll back with python -m ops.registry rollback."
+  - interval: 1m
+    input_series:
+      - series: 'up{job="steel-api"}'
+        values: "1 1 0x10"
+      - series: 'steel_model_info{model_version="abc"}'
+        values: "1x12"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ModelNotServing
+        exp_alerts:
+          - exp_labels: {severity: critical, job: steel-api}
+            exp_annotations:
+              summary: "No model version is being served"

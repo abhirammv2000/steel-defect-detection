@@ -1,0 +1,1 @@
+torch: test Kaggle Dice 0.9283, defect Dice 0.5222, defect_present precision 0.958 recall 0.789, min_area [0, 0, 2000, 6000], 45.6 img/s
