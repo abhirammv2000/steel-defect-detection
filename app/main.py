@@ -12,6 +12,7 @@ Endpoints:
   GET  /metrics          Prometheus
   POST /admin/reload     load CURRENT again after a promote or rollback;
                          needs ADMIN_TOKEN, and is off when it is not set
+  GET  /                 demo page when DEMO_DIR is set (app/demo.py), else the API docs
 """
 import hmac
 import json
@@ -27,6 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 
+from app.demo import make_router
 from app.grading import compute_grade
 from app.image import NUM_CLASSES, preprocess
 from app.postprocess import masks_from_probs
@@ -77,6 +79,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Steel Defect Detection", lifespan=lifespan)
+app.include_router(make_router(lambda: state()))
 
 
 @app.get("/health")

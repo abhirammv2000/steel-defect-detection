@@ -1,0 +1,11 @@
+# used instead of .dockerignore for Dockerfile.demo, which needs the registry and demo samples
+venv/
+severstal-steel-defect-detection/
+models/*.pt
+models/export/
+mlflow.db
+mlruns/
+notebooks/
+tests/
+.git/
+__pycache__/

@@ -8,7 +8,7 @@ WORKDIR /srv
 COPY requirements-serve.txt .
 RUN pip install --no-cache-dir -r requirements-serve.txt
 
-COPY app/__init__.py app/image.py app/grading.py app/postprocess.py app/predictor.py app/rle.py app/main.py app/
+COPY app/__init__.py app/demo.py app/image.py app/grading.py app/postprocess.py app/predictor.py app/rle.py app/main.py app/
 COPY ops/__init__.py ops/registry.py ops/drift.py ops/
 COPY models/drift_reference.json models/
 
