@@ -1,5 +1,7 @@
 # Steel Defect Detection
 
+[![CI](https://github.com/abhirammv2000/steel-defect-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/abhirammv2000/steel-defect-detection/actions/workflows/ci.yml)
+
 A U-Net that finds and outlines four kinds of surface defect on steel sheet
 images ([Severstal](https://www.kaggle.com/competitions/severstal-steel-defect-detection),
 12,568 images at 256x1600), plus the model lifecycle around it: data
