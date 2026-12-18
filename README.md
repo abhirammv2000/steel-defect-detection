@@ -271,11 +271,18 @@ rebuilds them. Results, logs and the split are in [models/](models/).
 
 ## Tests and CI
 
-`python -m pytest`: 45 tests that need no dataset or GPU, using small
-random-weight ONNX models. They cover RLE, the grading formula, metrics
-and post-processing, registry gate and rollback, drift, the API
-(including oversize uploads, admin auth and a reload that keeps the old
-model when the new one is damaged), and the edge agent's failure paths.
+`python -m pytest`: 45 tests, using small random-weight ONNX models, so
+no GPU is needed. 44 of them also need no dataset. The remaining one
+checks RLE against a real Kaggle label row, and skips when the data is
+not present, as in CI. The tests cover:
+
+- RLE and the grading formula,
+- metrics and post-processing,
+- the registry gate and rollback,
+- drift,
+- the API, including oversize uploads, admin auth, and a reload that
+  keeps the old model when the new one is damaged,
+- the edge agent's failure paths.
 
 CI also builds the Docker image and checks that:
 
