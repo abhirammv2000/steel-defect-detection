@@ -22,3 +22,6 @@ coverage.xml
 mlflow.db
 mlruns/
 mlartifacts/
+
+# demo samples are Kaggle images, rebuilt with python -m scripts.pick_demo_samples demo
+demo/

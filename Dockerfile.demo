@@ -1,0 +1,12 @@
+# The public demo: the serving image with one registry version and the demo
+# samples baked in, because Cloud Run has no mounted registry folder.
+#   docker build -t steel-defect-api .
+#   docker build -f Dockerfile.demo --build-arg VERSION=$(cat models/registry/CURRENT) -t steel-defect-demo .
+FROM steel-defect-api
+ARG VERSION
+COPY --chown=steel models/registry/CURRENT models/registry/HISTORY /srv/registry/
+COPY --chown=steel models/registry/${VERSION} /srv/registry/${VERSION}
+COPY --chown=steel demo /srv/demo
+ENV DEMO_DIR=/srv/demo
+# Cloud Run sets PORT; 8020 is kept for running it locally
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8020}"]

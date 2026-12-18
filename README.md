@@ -10,6 +10,14 @@ devices, a model registry with a promotion gate and rollback, a served API
 with drift monitoring and alerts, and an agent that updates edge devices
 without ever leaving them without a working model.
 
+**Live demo:** https://steel-defect-demo-634289062173.us-central1.run.app
+
+Pick a held-out test image to see the label next to the model's mask, or
+switch on a simulated out-of-focus camera to watch the model miss defects
+with no error at all. It runs the served int8 model on Cloud Run, which
+scales to zero, so the first request after a quiet spell takes a few
+seconds.
+
 Every number below was measured in this repo. The commands that produce
 them are in [Reproducing](#reproducing).
 
@@ -101,6 +109,7 @@ GET  /health         status and the version being served
 GET  /drift          PSI per statistic over the last 200 images, and the recent defect rate
 GET  /metrics        Prometheus
 POST /admin/reload   load the registry's CURRENT version again; needs ADMIN_TOKEN, off when unset
+GET  /               the demo page when DEMO_DIR is set (app/demo.py), else the API docs
 ```
 
 At startup the service checks the model file's sha256 against its
@@ -132,6 +141,15 @@ class 3, which is a false positive.
 real test images, 4 at a time, to the container in Docker Desktop with 2
 CPUs. It handled **6.5 requests a second** with p50 604 ms and p95 724 ms,
 and no errors.
+
+**Demo image.** [Dockerfile.demo](Dockerfile.demo) bakes one registry
+version and six held-out test images into the serving image, because Cloud
+Run has no registry folder to mount. The images are picked by fixed rules
+in [scripts/pick_demo_samples.py](scripts/pick_demo_samples.py): the first
+test image of each class, one with several classes, and one clean sheet.
+They are Kaggle data, so they are not committed, and the script rebuilds
+them. Demo requests are kept out of the drift window and the prediction
+metrics, so the blur switch never sets off the drift alert.
 
 ## Model registry and rollout
 
@@ -273,8 +291,8 @@ rebuilds them. Results, logs and the split are in [models/](models/).
 
 ## Tests and CI
 
-`python -m pytest`: 45 tests, using small random-weight ONNX models, so
-no GPU is needed. 44 of them also need no dataset. The remaining one
+`python -m pytest`: 49 tests, using small random-weight ONNX models, so
+no GPU is needed. 48 of them also need no dataset. The remaining one
 checks RLE against a real Kaggle label row, and skips when the data is
 not present, as in CI. The tests cover:
 
