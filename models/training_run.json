@@ -1,47 +1,319 @@
 {
-  "subset_size": 300,
-  "train_size": 255,
-  "val_size": 45,
-  "epochs": 5,
+  "train_images": 10054,
+  "val_images": 1257,
+  "epochs": 20,
+  "best_epoch": 20,
+  "best_val_tuned_kaggle_dice": 0.9265786127230333,
   "batch_size": 16,
-  "lr": 0.001,
+  "lr": 0.0003,
   "resize": [
-    128,
-    800
+    256,
+    1600
   ],
   "encoder": "resnet18",
-  "total_training_seconds": 43046.1116669178,
-  "final_val_dice": 0.23508626719315848,
+  "device": "NVIDIA L4",
+  "torch": "2.14.0+cu130",
+  "total_training_seconds": 5798.566685199738,
   "history": [
     {
       "epoch": 1,
-      "train_loss": 1.366760825175865,
-      "val_dice": 0.0006309527537572043,
-      "epoch_seconds": 275.58890175819397
+      "train_loss": 0.939380257752291,
+      "val_kaggle_dice": 0.7899483321701453,
+      "val_defect_dice": 0.24127888947664525,
+      "val_tuned_kaggle_dice": 0.8750943822374674,
+      "val_tuned_defect_dice": 0.3068151808940251,
+      "val_tuned_min_area": [
+        0,
+        0,
+        6000,
+        6000
+      ],
+      "epoch_seconds": 292.1715817451477
     },
     {
       "epoch": 2,
-      "train_loss": 1.123690458840015,
-      "val_dice": 0.14014027764399847,
-      "epoch_seconds": 333.6262276172638
+      "train_loss": 0.7990791352501341,
+      "val_kaggle_dice": 0.8740686035746398,
+      "val_defect_dice": 0.34317109831253995,
+      "val_tuned_kaggle_dice": 0.9074820674754315,
+      "val_tuned_defect_dice": 0.3974350197752195,
+      "val_tuned_min_area": [
+        0,
+        250,
+        3000,
+        6000
+      ],
+      "epoch_seconds": 289.64642429351807
     },
     {
       "epoch": 3,
-      "train_loss": 1.0233558402341956,
-      "val_dice": 0.3011377453804016,
-      "epoch_seconds": 206.89815092086792
+      "train_loss": 0.751469761085738,
+      "val_kaggle_dice": 0.8333110373562462,
+      "val_defect_dice": 0.29806356434439363,
+      "val_tuned_kaggle_dice": 0.9048823121909861,
+      "val_tuned_defect_dice": 0.39842549144186035,
+      "val_tuned_min_area": [
+        6000,
+        250,
+        1500,
+        6000
+      ],
+      "epoch_seconds": 289.55040192604065
     },
     {
       "epoch": 4,
-      "train_loss": 0.9773479802935732,
-      "val_dice": 0.263787642121315,
-      "epoch_seconds": 206.17870020866394
+      "train_loss": 0.72554016279377,
+      "val_kaggle_dice": 0.8128958176197746,
+      "val_defect_dice": 0.30724607584110913,
+      "val_tuned_kaggle_dice": 0.9115649417531755,
+      "val_tuned_defect_dice": 0.4385713726451599,
+      "val_tuned_min_area": [
+        6000,
+        6000,
+        3000,
+        4000
+      ],
+      "epoch_seconds": 289.8982036113739
     },
     {
       "epoch": 5,
-      "train_loss": 0.9607585598440731,
-      "val_dice": 0.23508626719315848,
-      "epoch_seconds": 42023.80896806717
+      "train_loss": 0.7101492482195993,
+      "val_kaggle_dice": 0.8606121194485047,
+      "val_defect_dice": 0.3663270674385903,
+      "val_tuned_kaggle_dice": 0.9111360838889111,
+      "val_tuned_defect_dice": 0.44564792778343115,
+      "val_tuned_min_area": [
+        1500,
+        4000,
+        4000,
+        4000
+      ],
+      "epoch_seconds": 289.34869599342346
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.6081858710118919,
+      "val_kaggle_dice": 0.8942102024985538,
+      "val_defect_dice": 0.3764230928050751,
+      "val_tuned_kaggle_dice": 0.9060515295720648,
+      "val_tuned_defect_dice": 0.4035695589499269,
+      "val_tuned_min_area": [
+        0,
+        0,
+        500,
+        6000
+      ],
+      "epoch_seconds": 289.8238253593445
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.49604139688193416,
+      "val_kaggle_dice": 0.8865426361343403,
+      "val_defect_dice": 0.38987847538338216,
+      "val_tuned_kaggle_dice": 0.9083898022293888,
+      "val_tuned_defect_dice": 0.43063526033296234,
+      "val_tuned_min_area": [
+        0,
+        0,
+        2000,
+        6000
+      ],
+      "epoch_seconds": 289.1340069770813
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.4981551829156033,
+      "val_kaggle_dice": 0.8924752057895051,
+      "val_defect_dice": 0.3911771787270627,
+      "val_tuned_kaggle_dice": 0.9094917794856536,
+      "val_tuned_defect_dice": 0.41128676229478256,
+      "val_tuned_min_area": [
+        0,
+        0,
+        3000,
+        6000
+      ],
+      "epoch_seconds": 290.0224840641022
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.4908838016129318,
+      "val_kaggle_dice": 0.8964838976843499,
+      "val_defect_dice": 0.38038218756775216,
+      "val_tuned_kaggle_dice": 0.9085374636875773,
+      "val_tuned_defect_dice": 0.39885799662893867,
+      "val_tuned_min_area": [
+        0,
+        0,
+        2000,
+        0
+      ],
+      "epoch_seconds": 290.2037606239319
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.53431701298898,
+      "val_kaggle_dice": 0.8988153550284506,
+      "val_defect_dice": 0.4021663984524672,
+      "val_tuned_kaggle_dice": 0.9111841359595027,
+      "val_tuned_defect_dice": 0.4252687716916067,
+      "val_tuned_min_area": [
+        0,
+        0,
+        2000,
+        0
+      ],
+      "epoch_seconds": 289.59740376472473
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.5200136707632974,
+      "val_kaggle_dice": 0.897534061810773,
+      "val_defect_dice": 0.4030142094838544,
+      "val_tuned_kaggle_dice": 0.9133198439503454,
+      "val_tuned_defect_dice": 0.4257867923350945,
+      "val_tuned_min_area": [
+        0,
+        0,
+        3000,
+        0
+      ],
+      "epoch_seconds": 289.78519225120544
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.5254348348114332,
+      "val_kaggle_dice": 0.9008123902799741,
+      "val_defect_dice": 0.4139655679526554,
+      "val_tuned_kaggle_dice": 0.9147943865033044,
+      "val_tuned_defect_dice": 0.43555490821951875,
+      "val_tuned_min_area": [
+        0,
+        0,
+        3000,
+        0
+      ],
+      "epoch_seconds": 289.967041015625
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.5146803002697742,
+      "val_kaggle_dice": 0.9054633917358145,
+      "val_defect_dice": 0.4196214086052196,
+      "val_tuned_kaggle_dice": 0.9158300417994275,
+      "val_tuned_defect_dice": 0.4379727093858186,
+      "val_tuned_min_area": [
+        0,
+        0,
+        2000,
+        0
+      ],
+      "epoch_seconds": 288.94377088546753
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.5056180444184193,
+      "val_kaggle_dice": 0.9038627481863698,
+      "val_defect_dice": 0.4197141631225297,
+      "val_tuned_kaggle_dice": 0.9159517080410757,
+      "val_tuned_defect_dice": 0.4335190188076799,
+      "val_tuned_min_area": [
+        0,
+        0,
+        3000,
+        0
+      ],
+      "epoch_seconds": 289.37495708465576
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.4680885598419388,
+      "val_kaggle_dice": 0.912703407443279,
+      "val_defect_dice": 0.46861105644649725,
+      "val_tuned_kaggle_dice": 0.9222374365480605,
+      "val_tuned_defect_dice": 0.48756203271775567,
+      "val_tuned_min_area": [
+        0,
+        0,
+        2000,
+        6000
+      ],
+      "epoch_seconds": 289.6035611629486
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.4354128332713702,
+      "val_kaggle_dice": 0.914478468358019,
+      "val_defect_dice": 0.47432486418596487,
+      "val_tuned_kaggle_dice": 0.9234980816845654,
+      "val_tuned_defect_dice": 0.49254400357519035,
+      "val_tuned_min_area": [
+        0,
+        0,
+        2000,
+        1500
+      ],
+      "epoch_seconds": 289.495272397995
+    },
+    {
+      "epoch": 17,
+      "train_loss": 0.43711843513023513,
+      "val_kaggle_dice": 0.9132477181134386,
+      "val_defect_dice": 0.4712842747568109,
+      "val_tuned_kaggle_dice": 0.9243619248184439,
+      "val_tuned_defect_dice": 0.496280474155147,
+      "val_tuned_min_area": [
+        0,
+        0,
+        2000,
+        3000
+      ],
+      "epoch_seconds": 289.7378685474396
+    },
+    {
+      "epoch": 18,
+      "train_loss": 0.4126809692295019,
+      "val_kaggle_dice": 0.915619000417024,
+      "val_defect_dice": 0.4838592872223801,
+      "val_tuned_kaggle_dice": 0.9256171383376268,
+      "val_tuned_defect_dice": 0.5059484432781874,
+      "val_tuned_min_area": [
+        0,
+        0,
+        2000,
+        4000
+      ],
+      "epoch_seconds": 289.47992396354675
+    },
+    {
+      "epoch": 19,
+      "train_loss": 0.4116934974660065,
+      "val_kaggle_dice": 0.917190534943009,
+      "val_defect_dice": 0.4897475608988355,
+      "val_tuned_kaggle_dice": 0.9262744647167644,
+      "val_tuned_defect_dice": 0.5122473797314356,
+      "val_tuned_min_area": [
+        0,
+        0,
+        1500,
+        3000
+      ],
+      "epoch_seconds": 289.80732131004333
+    },
+    {
+      "epoch": 20,
+      "train_loss": 0.40384758130356574,
+      "val_kaggle_dice": 0.9175697786992143,
+      "val_defect_dice": 0.4908364217440418,
+      "val_tuned_kaggle_dice": 0.9265786127230333,
+      "val_tuned_defect_dice": 0.5097440435211296,
+      "val_tuned_min_area": [
+        0,
+        0,
+        2000,
+        6000
+      ],
+      "epoch_seconds": 289.50403785705566
     }
   ]
 }

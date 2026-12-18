@@ -1,45 +1,98 @@
-"""Inference smoke test against the real trained model and a held-out test image.
-Skipped if the model artifact isn't present, so a fresh clone doesn't fail on a
-large binary that isn't committed (see README for why the model isn't checked in).
-"""
-import os
-import pytest
+"""The service end to end, on a small registry of random-weight ONNX models."""
+import cv2
+import numpy as np
 from fastapi.testclient import TestClient
 
-from app.main import app
-
-MODEL_PATH="models/steel_defect_unet.pt"
-TEST_IMAGE=os.path.join(os.path.dirname(__file__), "..", "severstal-steel-defect-detection", "test_images", "0000f269f.jpg")
-
-pytestmark=pytest.mark.skipif(not os.path.exists(MODEL_PATH), reason="trained model artifact not present, run training/train.py first")
-
-client=TestClient(app)
+from ops import registry
 
 
-def test_health():
-    response=client.get("/health")
-    assert response.status_code==200
-    assert response.json()=={"status":"healthy"}
+def _jpeg(brightness=100, seed=0):
+    rng = np.random.default_rng(seed)
+    img = np.clip(rng.normal(brightness, 20, size=(256, 1600, 3)), 0, 255).astype(np.uint8)
+    return cv2.imencode(".jpg", img)[1].tobytes()
 
 
-def test_predict_on_a_held_out_test_image():
-    with open(TEST_IMAGE,"rb") as f:
-        response=client.post("/predict", files={"file":("0000f269f.jpg", f, "image/jpeg")})
+def test_health_reports_the_served_version(served):
+    main, v0 = served
+    with TestClient(main.app) as client:
+        assert client.get("/health").json() == {"status": "healthy", "model_version": v0}
 
-    assert response.status_code==200
-    body=response.json()
 
-    assert "defect_present" in body
+def test_predict_returns_the_contract(served):
+    main, v0 = served
+    with TestClient(main.app) as client:
+        body = client.post("/predict", files={"file": ("a.jpg", _jpeg(), "image/jpeg")}).json()
+    assert body["model_version"] == v0
     assert isinstance(body["defect_present"], bool)
-    assert len(body["classes"])==4
-    for c in body["classes"]:
-        assert 0<=c["area_fraction"]<=1
-        assert 0<=c["max_confidence"]<=1
-
-    assert body["grade"]["letter"] in ("A","B","C","D")
-    assert 0<=body["grade"]["score"]<=100
+    assert len(body["classes"]) == 4
+    assert all(0 <= c["area_fraction"] <= 1 and 0 <= c["max_confidence"] <= 1 for c in body["classes"])
+    assert body["grade"]["letter"] in ("A", "B", "C", "D")
 
 
-def test_predict_rejects_an_undecodable_file():
-    response=client.post("/predict", files={"file":("not-an-image.jpg", b"this is not image data", "image/jpeg")})
-    assert response.status_code==400
+def test_bad_and_oversized_uploads_are_refused(served):
+    main, _ = served
+    with TestClient(main.app) as client:
+        assert client.post("/predict", files={"file": ("x.jpg", b"not an image", "image/jpeg")}).status_code == 400
+        big = b"0" * (5 * 1024 * 1024 + 1)
+        assert client.post("/predict", files={"file": ("x.jpg", big, "image/jpeg")}).status_code == 413
+
+
+def test_metrics_count_predictions_by_version(served):
+    main, v0 = served
+    with TestClient(main.app) as client:
+        client.post("/predict", files={"file": ("a.jpg", _jpeg(), "image/jpeg")})
+        text = client.get("/metrics").text
+    assert 'steel_predictions_total{defect_present=' in text and f'model_version="{v0}"' in text
+    assert f'steel_model_info{{model_version="{v0}"}} 1.0' in text
+
+
+def test_drift_alerts_when_the_camera_goes_dark(served, monkeypatch):
+    main, _ = served
+    with TestClient(main.app) as client:
+        main.state()["drift"].min_images = 5
+        for i in range(6):
+            client.post("/predict", files={"file": ("a.jpg", _jpeg(brightness=20, seed=i), "image/jpeg")})
+        report = client.get("/drift").json()
+        assert report["drift"] is True
+        assert "steel_input_drift_alert 1.0" in client.get("/metrics").text
+
+
+def test_reload_needs_the_token_and_serves_the_new_current(served, onnx_models, evals):
+    main, v0 = served
+    with TestClient(main.app) as client:
+        assert client.post("/admin/reload").status_code == 403
+        assert client.post("/admin/reload", headers={"x-admin-token": "wrong"}).status_code == 403
+        v1 = registry.add(onnx_models[1], evals("b", 0.95, 0.95))
+        registry.promote(v1)
+        r = client.post("/admin/reload", headers={"x-admin-token": "test-admin-token"})
+        assert r.json() == {"model_version": v1, "previous": v0}
+        assert client.get("/health").json()["model_version"] == v1
+        registry.rollback()
+        client.post("/admin/reload", headers={"x-admin-token": "test-admin-token"})
+        assert client.get("/health").json()["model_version"] == v0
+
+
+def test_reload_keeps_serving_when_the_new_file_is_damaged(served, onnx_models, evals, registry_dir):
+    main, v0 = served
+    with TestClient(main.app) as client:
+        v1 = registry.add(onnx_models[1], evals("b", 0.95, 0.95))
+        registry.promote(v1)
+        path = f"{registry_dir}/{v1}/model.onnx"
+        data = bytearray(open(path, "rb").read())
+        data[-10] ^= 0xFF
+        open(path, "wb").write(bytes(data))
+        r = client.post("/admin/reload", headers={"x-admin-token": "test-admin-token"})
+        assert r.status_code == 409
+        assert client.get("/health").json()["model_version"] == v0
+
+
+def test_the_service_refuses_to_start_on_a_damaged_model(served, registry_dir):
+    import pytest
+    main, v0 = served
+    path = f"{registry_dir}/{v0}/model.onnx"
+    data = bytearray(open(path, "rb").read())
+    data[-10] ^= 0xFF
+    open(path, "wb").write(bytes(data))
+    main._state.clear()
+    with pytest.raises(RuntimeError, match="sha256"):
+        main.state()

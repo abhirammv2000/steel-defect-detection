@@ -1,0 +1,37 @@
+[pipeline] validate: -m ops.validate_data --out models/data_report.json
+{
+  "ok": true,
+  "problem_count": 0,
+  "images": 12568,
+  "images_with_defects": 6666,
+  "clean_images": 5902,
+  "masks_per_class": {
+    "1": 897,
+    "2": 247,
+    "3": 5150,
+    "4": 801
+  },
+  "fingerprint": "2ee78c58ac6d28a7315ebd5284bdb1f8d611f32edde00a093670cc454afa07ac"
+}
+[pipeline] split: -m training.split
+{'train': 10054, 'val': 1257, 'test': 1257}
+[pipeline] export: -m ops.export
+ops\export.py:26: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Learn more about the new export logic: https://docs.pytorch.org/docs/stable/onnx_export.html. For exporting control flow: https://pytorch.org/tutorials/beginner/onnx/export_control_flow_model_to_onnx_tutorial.html
+  torch.onnx.export(model, dummy, path, input_names=["image"], output_names=["logits"],
+models/export\unet_fp32.onnx: 57.3 MB
+models/export\unet_int8.onnx: 14.5 MB
+[pipeline] evaluate_fp32: -m training.evaluate --backend onnx --model models/export/unet_fp32.onnx --out models/eval_fp32.json
+onnx: test Kaggle Dice 0.9284, defect Dice 0.5242, defect_present precision 0.957 recall 0.792, min_area [0, 0, 2000, 2000], 1.7 img/s
+[pipeline] evaluate_int8: -m training.evaluate --backend onnx --model models/export/unet_int8.onnx --out models/eval_int8.json
+onnx: test Kaggle Dice 0.9280, defect Dice 0.5218, defect_present precision 0.956 recall 0.789, min_area [0, 0, 2000, 2000], 1.7 img/s
+[pipeline] bench: -m ops.bench models/export/unet_fp32.onnx models/export/unet_int8.onnx
+unet_fp32.onnx       57.3 MB  p50 815.7 ms  p95 863.5 ms  (4 threads)
+unet_int8.onnx       14.5 MB  p50 418.2 ms  p95 432.6 ms  (4 threads)
+[pipeline] drift_reference: -m ops.drift reference
+reference from 2000 training images -> models/drift_reference.json
+[pipeline] register: {'version': '91d63e3cda96', 'promoted': True, 'previous': None}
+2026/12/17 17:13:47 INFO mlflow.store.db.utils: Creating initial MLflow database tables...
+2026/12/17 17:13:47 INFO mlflow.store.db.utils: Updating database tables
+2026/12/17 17:13:52 INFO mlflow.tracking.fluent: Experiment with name 'steel-defect-segmentation' does not exist. Creating a new experiment.
+[pipeline] tracked in MLflow run 6fcada742b524b44bd7afc7c648a70b6
+exit 0

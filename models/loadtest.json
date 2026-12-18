@@ -1,0 +1,9 @@
+{
+  "concurrency": 4,
+  "requests": 200,
+  "errors": 0,
+  "rps": 6.49,
+  "p50_ms": 600.4,
+  "p95_ms": 691.4,
+  "max_ms": 943.0
+}

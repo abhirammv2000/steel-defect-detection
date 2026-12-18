@@ -1,0 +1,12 @@
+venv/
+severstal-steel-defect-detection/
+models/*.pt
+models/export/
+models/registry/
+models/split.json
+mlflow.db
+mlruns/
+notebooks/
+tests/
+.git/
+__pycache__/

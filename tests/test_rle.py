@@ -4,11 +4,12 @@ would silently corrupt every mask without crashing anything, so it's tested
 against a real row from the actual competition data, not just synthetic
 examples, since that's the only way to catch a convention mismatch.
 """
-import numpy as np
-import pandas as pd
 import os
 
-from app.rle import rle_decode, rle_encode, IMG_HEIGHT, IMG_WIDTH
+import numpy as np
+import pandas as pd
+
+from app.rle import IMG_HEIGHT, IMG_WIDTH, rle_decode, rle_encode
 
 
 def test_decode_of_empty_string_is_an_all_zero_mask():
